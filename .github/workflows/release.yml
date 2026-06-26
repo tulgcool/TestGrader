@@ -59,6 +59,9 @@ jobs:
 
   publish:
     needs: [windows, linux]
+    # Publish as long as the Linux build succeeded; the Windows installer is
+    # optional (included only if its job produced an .exe).
+    if: ${{ always() && needs.linux.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -68,25 +71,36 @@ jobs:
         run: |
           set -e
           VER="${GITHUB_REF_NAME#v}"
-          mkdir -p release
-          EXE="$(ls artifacts/windows/*.exe | head -1)"
-          DEB="$(ls artifacts/linux/*.deb | head -1)"
-          cp "$EXE" "release/TestGrader-Setup-${VER}.exe"
-          cp "$DEB" "release/testgrader_${VER}_amd64.deb"
           BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
-          EXE_SHA="$(sha256sum "release/TestGrader-Setup-${VER}.exe" | cut -d' ' -f1)"
+          mkdir -p release
+
+          # Linux (required)
+          DEB="$(ls artifacts/linux/*.deb | head -1)"
+          cp "$DEB" "release/testgrader_${VER}_amd64.deb"
           DEB_SHA="$(sha256sum "release/testgrader_${VER}_amd64.deb" | cut -d' ' -f1)"
+          LINUX_ASSET="\"linux\": { \"url\": \"${BASE}/testgrader_${VER}_amd64.deb\", \"sha256\": \"${DEB_SHA}\" }"
+
+          # Windows (optional)
+          WIN_ASSET=""
+          EXE="$(ls artifacts/windows/*.exe 2>/dev/null | head -1 || true)"
+          if [ -n "$EXE" ]; then
+            cp "$EXE" "release/TestGrader-Setup-${VER}.exe"
+            EXE_SHA="$(sha256sum "release/TestGrader-Setup-${VER}.exe" | cut -d' ' -f1)"
+            WIN_ASSET="\"windows\": { \"url\": \"${BASE}/TestGrader-Setup-${VER}.exe\", \"sha256\": \"${EXE_SHA}\" },"
+          fi
+
           cat > release/update-manifest.json <<EOF
           {
             "version": "${VER}",
             "notes": "Release ${GITHUB_REF_NAME}",
             "assets": {
-              "windows": { "url": "${BASE}/TestGrader-Setup-${VER}.exe", "sha256": "${EXE_SHA}" },
-              "linux":   { "url": "${BASE}/testgrader_${VER}_amd64.deb", "sha256": "${DEB_SHA}" }
+              ${WIN_ASSET}
+              ${LINUX_ASSET}
             }
           }
           EOF
           cat release/update-manifest.json
+          python3 -c "import json; json.load(open('release/update-manifest.json')); print('manifest valid')"
       - uses: softprops/action-gh-release@v2
         with:
           files: release/*
