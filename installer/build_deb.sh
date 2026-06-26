@@ -127,21 +127,36 @@ EOF
 cat > "$PKG/DEBIAN/preinst" <<'EOF'
 #!/bin/sh
 set -e
-have() { command -v "$1" >/dev/null 2>&1; }
+# dpkg runs maintainer scripts as root, but Claude Code (and sometimes the
+# converter) are installed per-user. So check the INVOKING user's environment,
+# not root's, before deciding a prerequisite is missing.
+REAL_USER="${SUDO_USER:-$(logname 2>/dev/null || true)}"
+REAL_HOME=""
+[ -n "$REAL_USER" ] && REAL_HOME="$(getent passwd "$REAL_USER" 2>/dev/null | cut -d: -f6)"
+
+as_user() {  # run a test as the invoking user with their login PATH (nvm, etc.)
+    [ -n "$REAL_USER" ] && command -v runuser >/dev/null 2>&1 \
+        && runuser -l "$REAL_USER" -c "$1" >/dev/null 2>&1
+}
 
 claude_ok=0
-have claude && claude_ok=1
-[ -x "$HOME/.local/bin/claude" ] && claude_ok=1
+command -v claude >/dev/null 2>&1 && claude_ok=1
+[ "$claude_ok" -eq 0 ] && as_user 'command -v claude' && claude_ok=1
+if [ "$claude_ok" -eq 0 ] && [ -n "$REAL_HOME" ]; then
+    for p in "$REAL_HOME/.local/bin/claude" "$REAL_HOME/.npm-global/bin/claude" \
+             "$REAL_HOME/node_modules/.bin/claude" "$REAL_HOME/.claude/local/claude"; do
+        [ -x "$p" ] && { claude_ok=1; break; }
+    done
+fi
 if [ "$claude_ok" -eq 0 ]; then
-    echo "ERROR: Claude Code not found. Install it and run 'claude' once to sign in," >&2
-    echo "       then reinstall TestGrader." >&2
+    echo "ERROR: Claude Code not found for user '${REAL_USER:-root}'. Install it and" >&2
+    echo "       run 'claude' once to sign in, then reinstall TestGrader." >&2
     exit 1
 fi
 
 conv_ok=0
-have soffice && conv_ok=1
-have libreoffice && conv_ok=1
-have lowriter && conv_ok=1
+for c in soffice libreoffice lowriter; do command -v "$c" >/dev/null 2>&1 && conv_ok=1; done
+[ "$conv_ok" -eq 0 ] && as_user 'command -v soffice || command -v libreoffice' && conv_ok=1
 if [ "$conv_ok" -eq 0 ]; then
     echo "ERROR: No document converter found. Install LibreOffice (sudo apt install" >&2
     echo "       libreoffice-writer) for .docx exams, then reinstall TestGrader." >&2
