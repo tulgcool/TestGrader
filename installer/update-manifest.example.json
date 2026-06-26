@@ -1,0 +1,14 @@
+{
+  "version": "1.1.0",
+  "notes": "What changed in this release (shown in the app's update panel).",
+  "assets": {
+    "windows": {
+      "url": "https://YOUR-HOST/downloads/TestGrader-Setup-1.1.0.exe",
+      "sha256": "PUT_THE_SHA256_OF_THE_EXE_HERE"
+    },
+    "linux": {
+      "url": "https://YOUR-HOST/downloads/testgrader_1.1.0_amd64.deb",
+      "sha256": "PUT_THE_SHA256_OF_THE_DEB_HERE"
+    }
+  }
+}

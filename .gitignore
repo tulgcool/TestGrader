@@ -1,0 +1,15 @@
+# Python venv & caches (CI rebuilds these)
+.venv/
+__pycache__/
+*.pyc
+# build outputs / artifacts
+build/
+dist/
+installer/Output/
+*.deb
+*.exe
+redist/
+# user data
+projects/
+.tmp_preview/
+.mcp.json

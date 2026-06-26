@@ -1,0 +1,16 @@
+# TestGrader — Python deps (install into a venv)
+# Grading pipeline
+pymupdf>=1.24
+pillow>=10
+python-bidi>=0.4
+arabic-reshaper>=3.0
+# .docx->PDF via Microsoft Word (best equation fidelity); Windows/macOS only.
+# Falls back to LibreOffice when absent. (pulls in pywin32 on Windows.)
+docx2pdf>=0.1.8; platform_system != "Linux"
+# App backend + desktop window
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+pywebview>=5.0
+# Packaging (build-time only)
+pyinstaller>=6.0

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TestGrader
+GenericName=Exam Grader
+Comment=Grade scanned/handwritten exams with Claude Code
+Exec=/usr/bin/testgrader
+Icon=testgrader
+Terminal=false
+Categories=Education;
+Keywords=grade;exam;test;pdf;claude;
+StartupNotify=true

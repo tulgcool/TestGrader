@@ -1,0 +1,90 @@
+# Build the Windows .exe + Linux .deb, then publish them to a GitHub Release
+# together with update-manifest.json (what the in-app updater reads).
+#
+# Releasing: bump app/version.py, then push a matching tag:
+#     git tag v1.0.1 && git push origin v1.0.1
+# The workflow attaches TestGrader-Setup-<ver>.exe, testgrader_<ver>_amd64.deb,
+# and update-manifest.json to the release. Because the manifest is uploaded as a
+# release asset, the URL https://github.com/<owner>/<repo>/releases/latest/download/
+# update-manifest.json (baked into updater.py via GITHUB_REPO) always points at
+# the newest release — so "Check for updates" in the app just works.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build Windows installer (PyInstaller + Inno Setup)
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+          ./installer/build_installer.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: installer/Output/*.exe
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build .deb (PyInstaller + dpkg-deb)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+          python -m PyInstaller testgrader.spec
+          bash installer/build_deb.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: installer/Output/*.deb
+
+  publish:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Assemble release assets + manifest
+        run: |
+          set -e
+          VER="${GITHUB_REF_NAME#v}"
+          mkdir -p release
+          EXE="$(ls artifacts/windows/*.exe | head -1)"
+          DEB="$(ls artifacts/linux/*.deb | head -1)"
+          cp "$EXE" "release/TestGrader-Setup-${VER}.exe"
+          cp "$DEB" "release/testgrader_${VER}_amd64.deb"
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          EXE_SHA="$(sha256sum "release/TestGrader-Setup-${VER}.exe" | cut -d' ' -f1)"
+          DEB_SHA="$(sha256sum "release/testgrader_${VER}_amd64.deb" | cut -d' ' -f1)"
+          cat > release/update-manifest.json <<EOF
+          {
+            "version": "${VER}",
+            "notes": "Release ${GITHUB_REF_NAME}",
+            "assets": {
+              "windows": { "url": "${BASE}/TestGrader-Setup-${VER}.exe", "sha256": "${EXE_SHA}" },
+              "linux":   { "url": "${BASE}/testgrader_${VER}_amd64.deb", "sha256": "${DEB_SHA}" }
+            }
+          }
+          EOF
+          cat release/update-manifest.json
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*

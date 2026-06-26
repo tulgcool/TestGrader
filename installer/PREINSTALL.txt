@@ -1,0 +1,19 @@
+TestGrader — before you install
+
+TestGrader grades scanned/handwritten exams by driving your own installation of
+Claude Code. Two things to know:
+
+1. Claude Code is REQUIRED.
+   TestGrader does not bundle or replace Claude Code. Install it separately and
+   sign in once (run "claude" in a terminal and log in). The app uses your
+   existing Claude Code session; no API key is stored by TestGrader.
+
+2. WebView2 runtime (handled for you).
+   The app shows its window using Microsoft's WebView2 runtime. Windows 11 already
+   has it. On Windows 10 this installer sets it up automatically. If it is ever
+   missing, TestGrader simply opens in your default web browser instead.
+
+Optional: to grade Word (.docx/.doc) questions, install Microsoft Word or the
+free LibreOffice. PDFs and images need no converter.
+
+Click Next to continue.
