@@ -62,7 +62,9 @@ try {
     }
     Info "Installing Python dependencies"
     & $VenvPy -m pip install --upgrade pip | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed (exit $LASTEXITCODE)." }
     & $VenvPy -m pip install -r (Join-Path $Root "requirements.txt") | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "pip install -r requirements.txt failed (exit $LASTEXITCODE)." }
 
     # --- 2. PyInstaller build ------------------------------------------------
     if ($SkipBuild -and (Test-Path $DistDir)) {
@@ -72,6 +74,7 @@ try {
         if (Test-Path (Join-Path $Root "build")) { Remove-Item (Join-Path $Root "build") -Recurse -Force }
         if (Test-Path $DistDir) { Remove-Item $DistDir -Recurse -Force }
         & $VenvPy -m PyInstaller (Join-Path $Root "testgrader.spec") --noconfirm | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed (exit $LASTEXITCODE)." }
     }
     if (-not (Test-Path (Join-Path $DistDir "TestGrader.exe"))) {
         throw "PyInstaller output not found at $DistDir\TestGrader.exe"
@@ -110,7 +113,10 @@ try {
 
     # If WebView2 was skipped, define a flag so the .iss can stay compilable
     # even without the redist file present.
-    $isccArgs = @("`"$Iss`"", "/DMyAppVersion=$Version")
+    # Pass the path bare — PowerShell quotes native-command arguments itself.
+    # Wrapping it in literal quotes makes ISCC see them as part of the filename
+    # ("The filename, directory name, or volume label syntax is incorrect").
+    $isccArgs = @($Iss, "/DMyAppVersion=$Version")
     if ($SkipWebView2 -or -not (Test-Path $WebView2Exe)) {
         Info "Building installer WITHOUT bundled WebView2"
         $isccArgs += "/DNO_WEBVIEW2=1"
@@ -118,6 +124,9 @@ try {
 
     Info "Compiling installer with Inno Setup"
     & $Iscc @isccArgs | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        throw "Inno Setup (ISCC) failed with exit code $LASTEXITCODE."
+    }
 
     $out = Get-ChildItem (Join-Path $InstallerDir "Output") -Filter "TestGrader-Setup-*.exe" -ErrorAction SilentlyContinue |
            Sort-Object LastWriteTime -Descending | Select-Object -First 1

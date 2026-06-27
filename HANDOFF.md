@@ -100,9 +100,10 @@ requirements.txt  pymupdf, pillow, python-bidi, arabic-reshaper, fastapi, uvicor
 
 ## Current state (end of this session)
 
-- Version **1.1.1**. Linux `.deb` builds, installs (gate passes), runs; in-app
-  updater configured to `tulgcool/TestGrader`. 1.1.1 fixes the in-app update path
-  (preinst now handles `pkexec` via `PKEXEC_UID`; single password prompt).
+- Version **1.1.2**. Linux `.deb` builds, installs (gate passes), runs; in-app
+  updater configured to `tulgcool/TestGrader`. 1.1.1 fixed the in-app update path
+  (preinst now handles `pkexec` via `PKEXEC_UID`; single password prompt); 1.1.2
+  fixes the Windows installer CI build (see below).
 - **Points are read from the exam by default** (printed next to each question;
   the model reads the questions JPEGs anyway, so it's free). The UI "Points
   override" field is optional plain text — leave empty to use printed points;
@@ -113,10 +114,17 @@ requirements.txt  pymupdf, pillow, python-bidi, arabic-reshaper, fastapi, uvicor
   `DELETE /api/projects/{name}` → `projects.delete_project()` rmtrees the folder,
   guarded to only delete a real project dir directly under PROJECTS_ROOT.
 - Repo `tulgcool/TestGrader` (public), default branch `main`.
-- **KNOWN ISSUE: the Windows CI job fails** in "Build Windows installer" (after
-  Inno Setup was added). Root cause not yet known — need the step's log
-  (`actions/runs/<id>/logs`, requires a token) or the red error from the run page.
-  Until fixed, releases publish Linux-only (Windows asset omitted from the manifest).
+- **Windows CI build FIXED in 1.1.2.** Root cause: `build_installer.ps1` passed
+  the `.iss` path to ISCC wrapped in *literal* quotes (`@("`"$Iss`"", ...)`), so
+  ISCC saw the quote chars as part of the filename → "The filename, directory name,
+  or volume label syntax is incorrect", produced no `.exe`, and the script (whose
+  `$ErrorActionPreference=Stop` does NOT catch native-exe exit codes) sailed past
+  and threw the misleading "did not produce an installer". Fix: pass `$Iss` bare +
+  added explicit `$LASTEXITCODE` checks after pip/PyInstaller/ISCC so native
+  failures surface immediately instead of as a downstream symptom.
+  NOTE: as of 1.1.2 the Windows `.exe` has still never been *run* — CI only proves
+  it compiles. If the windows job now goes green, the manifest will include the
+  windows asset and Windows install/auto-update become testable for the first time.
 - Validated baselines for grading quality: test1 91/100, test2 92/100 (from prior
   session's manual grade of `~/ClaudeHome/TestGrade`).
 
