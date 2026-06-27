@@ -166,13 +166,15 @@ def _spawn_windows_helper(installer_path, app_exe):
 def _spawn_linux_helper(deb_path, relaunch):
     """Detached shell: wait for the app to exit, install the .deb with graphical
     privilege escalation (pkexec/sudo), then relaunch the app."""
+    # Escalate once (a single password prompt) and try apt-get, then dpkg, inside
+    # that one elevated shell — two separate `pkexec` calls would prompt twice.
     script = f"""#!/bin/sh
 sleep 3
 DEB="{deb_path}"
 if command -v pkexec >/dev/null 2>&1; then
-    pkexec apt-get install -y "$DEB" || pkexec dpkg -i "$DEB"
+    pkexec sh -c 'apt-get install -y "$1" || dpkg -i "$1"' _ "$DEB"
 elif command -v sudo >/dev/null 2>&1; then
-    sudo apt-get install -y "$DEB" || sudo dpkg -i "$DEB"
+    sudo sh -c 'apt-get install -y "$1" || dpkg -i "$1"' _ "$DEB"
 fi
 sleep 1
 setsid "{relaunch}" >/dev/null 2>&1 &

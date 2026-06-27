@@ -75,6 +75,12 @@ requirements.txt  pymupdf, pillow, python-bidi, arabic-reshaper, fastapi, uvicor
 - **`.deb` preinst runs as root** but Claude is per-user → the gate checks the
   invoking user via `$SUDO_USER`/`getent` home + `runuser`, not root's PATH.
   (`! cmd && cmd` parses ambiguously in dash — gate uses explicit flag vars.)
+- **The in-app updater installs via `pkexec`, NOT `sudo`** → pkexec sets neither
+  `SUDO_USER` nor a tty (so `logname` is empty); the preinst gate must read
+  `PKEXEC_UID` to find the invoking user, or it fails the Claude check and dpkg
+  aborts (symptom: "asks for password twice, doesn't update"). Fixed in 1.1.1.
+  The Linux update helper now escalates once (`pkexec sh -c '… || …'`) instead of
+  two separate `pkexec` calls, so it prompts for the password only once.
 - **`.mcp.json` in the repo dir is a character device (/dev/null)** — gitignored;
   `git add -A` errors on it otherwise.
 - **`.venv/` and `projects/` must stay gitignored** (an early commit wrongly
@@ -94,8 +100,9 @@ requirements.txt  pymupdf, pillow, python-bidi, arabic-reshaper, fastapi, uvicor
 
 ## Current state (end of this session)
 
-- Version **1.1.0**. Linux `.deb` builds, installs (gate passes), runs; in-app
-  updater configured to `tulgcool/TestGrader`.
+- Version **1.1.1**. Linux `.deb` builds, installs (gate passes), runs; in-app
+  updater configured to `tulgcool/TestGrader`. 1.1.1 fixes the in-app update path
+  (preinst now handles `pkexec` via `PKEXEC_UID`; single password prompt).
 - **Points are read from the exam by default** (printed next to each question;
   the model reads the questions JPEGs anyway, so it's free). The UI "Points
   override" field is optional plain text — leave empty to use printed points;

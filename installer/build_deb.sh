@@ -130,7 +130,14 @@ set -e
 # dpkg runs maintainer scripts as root, but Claude Code (and sometimes the
 # converter) are installed per-user. So check the INVOKING user's environment,
 # not root's, before deciding a prerequisite is missing.
-REAL_USER="${SUDO_USER:-$(logname 2>/dev/null || true)}"
+# Identify the human invoking us. `sudo` sets SUDO_USER; the in-app updater
+# installs via `pkexec`, which sets neither SUDO_USER nor a tty (so `logname`
+# fails) but does export PKEXEC_UID. Try each in turn, else fall back to logname.
+REAL_USER="${SUDO_USER:-}"
+if [ -z "$REAL_USER" ] && [ -n "${PKEXEC_UID:-}" ]; then
+    REAL_USER="$(getent passwd "$PKEXEC_UID" 2>/dev/null | cut -d: -f1)"
+fi
+[ -z "$REAL_USER" ] && REAL_USER="$(logname 2>/dev/null || true)"
 REAL_HOME=""
 [ -n "$REAL_USER" ] && REAL_HOME="$(getent passwd "$REAL_USER" 2>/dev/null | cut -d: -f6)"
 
