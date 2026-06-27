@@ -100,10 +100,10 @@ requirements.txt  pymupdf, pillow, python-bidi, arabic-reshaper, fastapi, uvicor
 
 ## Current state (end of this session)
 
-- Version **1.1.2**. Linux `.deb` builds, installs (gate passes), runs; in-app
+- Version **1.1.3**. Linux `.deb` builds, installs (gate passes), runs; in-app
   updater configured to `tulgcool/TestGrader`. 1.1.1 fixed the in-app update path
   (preinst now handles `pkexec` via `PKEXEC_UID`; single password prompt); 1.1.2
-  fixes the Windows installer CI build (see below).
+  +1.1.3 fix the Windows installer CI build in two layers (see below).
 - **Points are read from the exam by default** (printed next to each question;
   the model reads the questions JPEGs anyway, so it's free). The UI "Points
   override" field is optional plain text — leave empty to use printed points;
@@ -122,9 +122,14 @@ requirements.txt  pymupdf, pillow, python-bidi, arabic-reshaper, fastapi, uvicor
   and threw the misleading "did not produce an installer". Fix: pass `$Iss` bare +
   added explicit `$LASTEXITCODE` checks after pip/PyInstaller/ISCC so native
   failures surface immediately instead of as a downstream symptom.
-  NOTE: as of 1.1.2 the Windows `.exe` has still never been *run* — CI only proves
-  it compiles. If the windows job now goes green, the manifest will include the
-  windows asset and Windows install/auto-update become testable for the first time.
+  That fix unmasked a SECOND, real ISCC error (1.1.3): `testgrader.iss` declared a
+  local `const` block AFTER `var` inside `WebView2Version()` — Inno Setup Pascal
+  Script rejects that ("'BEGIN' expected", "Compile aborted", ISCC exit 2). Fixed
+  by hoisting it to a script-level `const WV2ClientKey`. (`var`→`const` order, or
+  a local const at all, is the gotcha; keep registry-key constants script-level.)
+  NOTE: the Windows `.exe` has still never been *run* — CI only proves it compiles.
+  If the windows job goes green, the release gets the windows asset + manifest
+  entry, and Windows install/auto-update become testable for the first time.
 - Validated baselines for grading quality: test1 91/100, test2 92/100 (from prior
   session's manual grade of `~/ClaudeHome/TestGrade`).
 

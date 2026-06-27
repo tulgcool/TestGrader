@@ -94,18 +94,21 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
   The runtime publishes its version ("pv") under the EdgeUpdate Clients key. The
   per-machine install lands in the 32-bit registry view (WOW6432Node) on 64-bit
   Windows; the per-user install lands in HKCU. Check all the places it can be. }
+{ Script-level constant — Pascal Script won't accept a local `const` block after
+  `var` inside a function, so the WebView2 Clients registry key lives here. }
+const
+  WV2ClientKey = 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+
 function WebView2Version(): String;
 var
   V: String;
-const
-  ClientKey = 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
 begin
   Result := '';
-  if RegQueryStringValue(HKLM32, ClientKey, 'pv', V) then
+  if RegQueryStringValue(HKLM32, WV2ClientKey, 'pv', V) then
     Result := V
-  else if RegQueryStringValue(HKLM64, ClientKey, 'pv', V) then
+  else if RegQueryStringValue(HKLM64, WV2ClientKey, 'pv', V) then
     Result := V
-  else if RegQueryStringValue(HKCU, ClientKey, 'pv', V) then
+  else if RegQueryStringValue(HKCU, WV2ClientKey, 'pv', V) then
     Result := V;
 end;
 
