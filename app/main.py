@@ -73,6 +73,11 @@ def api_save_config(name: str, cfg: dict):
     return projects.save_config(name, cfg)
 
 
+@app.delete("/api/projects/{name}")
+def api_delete_project(name: str):
+    return {"ok": projects.delete_project(name)}
+
+
 @app.post("/api/projects/{name}/upload")
 async def api_upload(name: str, role: str, files: list[UploadFile]):
     saved = []
@@ -101,9 +106,20 @@ def _grade_prompt(name):
     cfg = projects.load_config(name)
     lang = cfg.get("language", "he")
     side = cfg.get("margin_side", "right")
-    pts = cfg.get("points") or {}
-    pts_note = (f"Use this point scheme (qid: max points): {pts}."
-                if pts else "Infer point values from the exam/solution.")
+    raw = cfg.get("points")
+    if isinstance(raw, dict) and raw:  # legacy projects stored a qid->max dict
+        pts = ", ".join(f"{k}: {v}" for k, v in raw.items())
+    elif isinstance(raw, str):
+        pts = raw.strip()
+    else:
+        pts = ""
+    pts_note = (
+        f"The teacher provided a point override — use these values instead of any "
+        f"printed on the exam: {pts}."
+        if pts else
+        "Take the points for each sub-question from the exam itself — they are printed "
+        "next to each question; read them during the rubric pass (no extra cost)."
+    )
     scripts = projects.SKILL_SCRIPTS
     bc = os.path.join(scripts, "build_cache.py")
     an = os.path.join(scripts, "annotate.py")

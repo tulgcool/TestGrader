@@ -23,7 +23,11 @@
           display:flex; flex-direction:column; padding:14px; gap:10px; }
   #side .logo { font-weight:700; font-size:18px; }
   #plist { flex:1; overflow:auto; display:flex; flex-direction:column; gap:4px; }
-  .pitem { padding:8px; border-radius:6px; cursor:pointer; }
+  .pitem { padding:8px; border-radius:6px; cursor:pointer;
+           display:flex; align-items:center; justify-content:space-between; gap:6px; }
+  .pitem .x { color:var(--muted); visibility:hidden; }
+  .pitem:hover .x { visibility:visible; }
+  .pitem .x:hover { color:var(--bad); }
   .pitem:hover { background:var(--panel2); }
   .pitem.active { background:var(--accent); color:#fff; }
   /* main */
@@ -108,7 +112,11 @@ async function loadPreflight() {
 async function loadProjects() {
   const list = await api('/api/projects');
   $('#plist').innerHTML = list.map(p =>
-    `<div class="pitem ${p.name===current?'active':''}" onclick="openProject('${p.name}')">${p.name}</div>`
+    `<div class="pitem ${p.name===current?'active':''}" onclick="openProject('${p.name}')">
+       <span>${p.name}</span>
+       <span class="x" title="Delete project"
+             onclick="event.stopPropagation(); deleteProject('${p.name}')">✕</span>
+     </div>`
   ).join('') || '<span class="pill">none yet</span>';
 }
 
@@ -118,6 +126,13 @@ async function newProject() {
   await api('/api/projects', {method:'POST', headers:{'content-type':'application/json'},
             body: JSON.stringify({name})});
   await loadProjects(); openProject(name);
+}
+
+async function deleteProject(name) {
+  if (!confirm(`Delete project "${name}" and all its files? This cannot be undone.`)) return;
+  await fetch('/api/projects/'+encodeURIComponent(name), {method:'DELETE'});
+  if (current === name) openGlobal();
+  await loadProjects();
 }
 
 function openGlobal() {
@@ -168,8 +183,9 @@ function renderProject(d) {
       </select>
       <label>Language</label>
       <input id="lang" value="${c.language||'he'}" style="width:60px"/>
-      <label>Points (JSON, qid→max)</label>
-      <input id="points" style="flex:1" value='${JSON.stringify(c.points||{}).replace(/'/g,"&#39;")}'/>
+      <label>Points override</label>
+      <input id="points" style="flex:1" placeholder="optional — leave empty to use points printed on the exam"
+             value="${(typeof c.points==='string' ? c.points : '').replace(/"/g,'&quot;')}"/>
       <button onclick="saveCfg()">Save</button>
     </div>
     <div class="row">
@@ -204,9 +220,8 @@ async function delFile(role, name) {
   openProject(current);
 }
 async function saveCfg() {
-  let pts = {};
-  try { pts = JSON.parse($('#points').value || '{}'); } catch(e){ alert('Points must be valid JSON'); return; }
-  const cfg = {name: current, margin_side: $('#side').value, language: $('#lang').value, points: pts};
+  const cfg = {name: current, margin_side: $('#side').value, language: $('#lang').value,
+               points: ($('#points').value || '').trim()};
   await api(`/api/projects/${encodeURIComponent(current)}/config`,
             {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(cfg)});
   log('Saved config.', 'tool');

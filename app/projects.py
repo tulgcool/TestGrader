@@ -53,10 +53,22 @@ def create_project(name):
             "name": safe_name(name),
             "language": "he",
             "margin_side": "right",
-            "points": {},
+            "points": "",  # optional override; empty => read printed points from exam
             "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         })
     return p
+
+
+def delete_project(name):
+    """Remove a project folder and everything in it. Guarded so we only ever
+    delete a real project directory directly under PROJECTS_ROOT."""
+    full = os.path.abspath(project_path(name))
+    root = os.path.abspath(PROJECTS_ROOT)
+    if (os.path.dirname(full) == root and os.path.isdir(full)
+            and os.path.isfile(os.path.join(full, "project.json"))):
+        shutil.rmtree(full)
+        return True
+    return False
 
 
 def list_projects():
